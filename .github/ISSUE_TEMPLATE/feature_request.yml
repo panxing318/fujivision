@@ -1,0 +1,34 @@
+name: Feature request
+description: Propose a focused improvement to the scene-to-camera workflow
+title: "[Feature] "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Photographic or engineering problem
+      description: What are you trying to achieve, and where does the current workflow break?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Describe the result rather than only naming a technology.
+    validations:
+      required: true
+  - type: textarea
+    id: safety
+    attributes:
+      label: Validation and recovery considerations
+      description: For camera-facing ideas, explain how unsupported values and failed writes should be handled.
+  - type: dropdown
+    id: status
+    attributes:
+      label: Contribution intent
+      options:
+        - I can help implement this
+        - I can help test or document this
+        - I am proposing the idea only
+    validations:
+      required: true
