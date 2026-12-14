@@ -42,8 +42,9 @@ Open `android/` in Android Studio. Use JDK 17, Android SDK 35, and AGP 8.7.3. Th
 
 ## Camera-facing changes
 
-Changes to `PtpCamera.java`, `CameraBanks.java`, or the Android native bridge require extra care.
+Changes to `CameraProfile.java`, `PtpCamera.java`, `CameraBanks.java`, or the Android native bridge require extra care.
 
+- Never grant `canWrite` to a camera profile without the evidence and recovery checks in [the compatibility matrix](docs/compatibility.md).
 - State exactly what was tested and on which camera/firmware combination, if known.
 - Preserve a backup and recovery path for every write operation.
 - Never bypass validation merely to make a model response acceptable.

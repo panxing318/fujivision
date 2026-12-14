@@ -4,6 +4,7 @@ This roadmap separates the working baseline from possible future work. Items und
 
 ## Now — implemented baseline
 
+- [x] Camera-profile architecture separating detection, drafting, and verified writes
 - [x] Reference-photo capture and album import
 - [x] Offline light/color analysis
 - [x] Optional user-configured vision-model generation
@@ -29,7 +30,7 @@ This roadmap separates the working baseline from possible future work. Items und
 
 - [ ] Opt-in recipe exchange without mandatory accounts
 - [ ] Desktop companion for recipe inspection and backup management
-- [ ] Additional camera models, only with documented protocol differences and real-hardware verification
+- [ ] Additional verified write profiles for other camera models, only with documented protocol differences and real-hardware recovery testing
 - [ ] Optional reproducible “look notes” linking a recipe to development conditions and example images
 
 ## Non-goals for the current stage

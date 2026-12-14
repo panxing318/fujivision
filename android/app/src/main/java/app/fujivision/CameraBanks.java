@@ -9,7 +9,8 @@ import java.security.MessageDigest;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-// X-T50 bank encodings measured and documented by the Fujifilm PTP reference (see README).
+// X-T50 bank encodings are used only when the detected profile explicitly allows writes.
+// Other detected Fujifilm models remain read-only until their property map is verified.
 final class CameraBanks {
     private static final int SLOT = 0xD18C, DR = 0xD190, PRIORITY = 0xD191, FILM = 0xD192;
     private static final int WC = 0xD193, MG = 0xD194, GRAIN = 0xD195, WB = 0xD199;
@@ -50,19 +51,27 @@ final class CameraBanks {
 
     JSONObject status() throws Exception {
         JSONArray slots = new JSONArray();
-        if (!identity.isEmpty()) {
-            for (int slot = 1; slot <= 7; slot++) if (backups.contains(key(slot))) slots.put(slot);
+        if (camera.profile.canWrite && !identity.isEmpty()) {
+            for (int slot = 1; slot <= camera.profile.slots; slot++) if (backups.contains(key(slot))) slots.put(slot);
         }
-        return new JSONObject().put("version", camera.version).put("backups", slots)
-            .put("liveBackup", !identity.isEmpty() && backups.contains(liveKey()));
+        return camera.profile.json()
+            .put("version", camera.version)
+            .put("backups", slots)
+            .put("liveBackup", camera.profile.canWrite && !identity.isEmpty() && backups.contains(liveKey()));
+    }
+
+    private void requireBankAccess() throws IOException {
+        if (!camera.profile.canWrite) throw new IOException(camera.profile.message);
     }
 
     JSONObject inspect(int slot, JSONObject recipe) throws Exception {
+        requireBankAccess();
         plan(recipe);
         return withSlot(slot, () -> new JSONObject().put("name", camera.getName()).put("film", camera.getValue(FILM)));
     }
 
     JSONObject write(int slot, JSONObject recipe, boolean applyLive) throws Exception {
+        requireBankAccess();
         requireIdentity();
         LinkedHashMap<Integer, Integer> changes = plan(recipe);
         withSlot(slot, () -> {
@@ -132,6 +141,7 @@ final class CameraBanks {
     }
 
     JSONObject restore(int slot) throws Exception {
+        requireBankAccess();
         requireIdentity();
         return withSlot(slot, () -> {
             restoreSaved(key(slot));
@@ -140,6 +150,7 @@ final class CameraBanks {
     }
 
     JSONObject restoreLive() throws Exception {
+        requireBankAccess();
         requireIdentity();
         new CameraBanks(this).restoreSaved(liveKey());
         return new JSONObject().put("camera", status());
@@ -254,7 +265,7 @@ final class CameraBanks {
     }
 
     private <T> T withSlot(int slot, Operation<T> work) throws Exception {
-        if (slot < 1 || slot > 7) throw new IOException("无效的自定义槽位。");
+        if (slot < 1 || slot > camera.profile.slots) throw new IOException("当前机型档案不支持该自定义槽位。");
         int previous = camera.getValue(SLOT);
         Exception failure = null;
         try {
@@ -271,7 +282,11 @@ final class CameraBanks {
         }
     }
 
-    private static LinkedHashMap<Integer, Integer> plan(JSONObject r) throws Exception {
+    private LinkedHashMap<Integer, Integer> plan(JSONObject r) throws Exception {
+        String recipeProfile = r.optString("profileId", "x-t50");
+        if (!camera.profile.id.equals(recipeProfile)) {
+            throw new IOException("配方档案 " + recipeProfile + " 与当前相机档案 " + camera.profile.id + " 不匹配，已阻止写入。");
+        }
         LinkedHashMap<Integer, Integer> plan = new LinkedHashMap<>();
         plan.put(PRIORITY, 0);
         plan.put(DR, oneOf(r, "dr", 100, 200, 400));

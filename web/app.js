@@ -1,4 +1,4 @@
-import { defaultRecipe, films, localRecipe, modelMessages, parameterRows, shootingSteps, validateRecipe } from './recipe.js';
+import { defaultRecipe, films, localRecipe, modelMessages, parameterRows, resolveCameraProfile, shootingSteps, validateRecipe } from './recipe.js';
 
 const $ = id => document.getElementById(id);
 const paths = {
@@ -35,10 +35,11 @@ const config = {
   model: savedConfig.model || 'deepseek-flash',
   key: '',
 };
+let targetProfile = resolveCameraProfile(savedConfig.profileId);
 let collection = loadStored('fuji.library', []);
 if (!Array.isArray(collection)) collection = [];
 let photo = { url: './assets/kyoto.jpg', label: '雨后街巷', example: true };
-let recipe = validateRecipe(defaultRecipe);
+let recipe = validateRecipe(defaultRecipe, targetProfile);
 let recipeSource = '示例配方';
 let fresh = true;
 let generation = 0;
@@ -107,7 +108,7 @@ function renderRecipe() {
   $('open-transfer').hidden = !enabled;
   $('transfer-recipe-name').textContent = enabled ? recipe.name : '等待场景配方';
   $('recipe-name').textContent = enabled ? recipe.name : '等待生成';
-  $('recipe-reason').textContent = enabled ? recipe.reason : '使用当前参考图生成一套 X-T50 直出配方。';
+  $('recipe-reason').textContent = enabled ? recipe.reason : '使用当前参考图生成一套 ' + targetProfile.name + ' 配方' + (targetProfile.canWrite ? '。' : '草稿。');
   $('engine').lastChild.textContent = ' ' + (enabled ? recipeSource : (config.mode === 'ai' ? '视觉 AI' : '本地光色分析'));
   document.querySelector('.film-strip').hidden = !enabled;
   if (enabled) {
@@ -146,7 +147,7 @@ function changePhoto(next) {
   $('generate').lastElementChild.textContent = '生成场景配方';
   $('result-status').hidden = true;
   fresh = next.example && $('style').value === 'auto';
-  if (fresh) { recipe = validateRecipe(defaultRecipe); recipeSource = '示例配方'; }
+  if (fresh) { recipe = validateRecipe(defaultRecipe, targetProfile); recipeSource = '示例配方'; }
   renderRecipe();
 }
 
@@ -182,7 +183,7 @@ async function visionRecipe(img, style) {
   const configuredByDesktop = desktop?.supportsVision(config.endpoint, config.model);
   if (!config.endpoint || !config.model || (!config.key && !configuredByDesktop)) throw new Error('请先在设置中填写视觉模型地址、名称和本次会话的密钥。');
   const { canvas } = imageCanvas(img, 1024);
-  const payload = { model: config.model, messages: modelMessages(canvas.toDataURL('image/jpeg', .84), style) };
+  const payload = { model: config.model, messages: modelMessages(canvas.toDataURL('image/jpeg', .84), style, targetProfile) };
   let result;
   if (window.FujiNative || configuredByDesktop) {
     result = await nativeCall('vision', { url: config.endpoint, key: config.key, payload });
@@ -197,7 +198,7 @@ async function visionRecipe(img, style) {
   const output = raw.trim().replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/gi, '');
   let parsed;
   try { parsed = JSON.parse(output); } catch { throw new Error('视觉模型未返回有效 JSON，请重试。'); }
-  return validateRecipe(parsed);
+  return validateRecipe(parsed, targetProfile);
 }
 
 $('generate').onclick = async () => {
@@ -215,7 +216,7 @@ $('generate').onclick = async () => {
       next = await visionRecipe($('preview'), style);
     } else {
       const { canvas, ctx } = imageCanvas($('preview'), 100);
-      next = localRecipe(ctx.getImageData(0, 0, canvas.width, canvas.height).data, style, photo.example);
+      next = localRecipe(ctx.getImageData(0, 0, canvas.width, canvas.height).data, style, photo.example, targetProfile);
     }
     if (token !== generation) return;
     recipe = next;
@@ -277,7 +278,7 @@ function renderLibrary() {
   }
   for (const entry of collection) {
     let usable;
-    try { usable = validateRecipe(entry.recipe); } catch { continue; }
+    try { usable = validateRecipe(entry.recipe, resolveCameraProfile(entry.recipe.profileId)); } catch { continue; }
     const card = node('article', '', 'panel library-card');
     const actions = node('div');
     const use = node('button', '载入配方', 'button ghost');
@@ -301,7 +302,7 @@ function renderLibrary() {
       renderRecipe();
     };
     actions.append(use, del);
-    card.append(node('h2', usable.name), node('p', films[usable.film][0] + ' · ' + usable.tags.join(' / ')), actions);
+    card.append(node('h2', usable.name), node('p', resolveCameraProfile(usable.profileId).name + ' · ' + films[usable.film][0] + ' · ' + usable.tags.join(' / ')), actions);
     list.append(card);
   }
 }
@@ -316,7 +317,7 @@ $('save').onclick = () => {
 };
 
 $('copy').onclick = async () => {
-  const lines = [recipe.name + ' · FUJIFILM X-T50', ...parameterRows(recipe).map(row => row.join('　')), ...shootingSteps(recipe, $('slot').value)];
+  const lines = [recipe.name + ' · FUJIFILM ' + resolveCameraProfile(recipe.profileId).name, ...parameterRows(recipe).map(row => row.join('　')), ...shootingSteps(recipe, $('slot').value)];
   const content = lines.join('\n');
   try {
     if (window.FujiNative) await nativeCall('copy', { text: content });
@@ -338,6 +339,10 @@ function toggleSettings() {
   $('api-key').placeholder = usesDesktopKey ? 'PC 测试会话已配置' : '仅当前会话';
 }
 function showSettings() {
+  $('camera-profile').value = targetProfile.id;
+  $('profile-note').textContent = targetProfile.canWrite
+    ? 'X-T50 已验证：支持配方生成、槽位写入、备份与恢复。'
+    : '通用草稿使用 X-T50 参数集，仅供手动参考，不代表已兼容所选机型。';
   $('engine-mode').value = config.mode;
   $('endpoint').value = config.endpoint;
   $('model-name').value = config.model;
@@ -346,6 +351,12 @@ function showSettings() {
   $('settings').showModal();
 }
 $('settings-open').onclick = showSettings;
+$('camera-profile').onchange = () => {
+  const profile = resolveCameraProfile($('camera-profile').value);
+  $('profile-note').textContent = profile.canWrite
+    ? 'X-T50 已验证：支持配方生成、槽位写入、备份与恢复。'
+    : '通用草稿使用 X-T50 参数集，仅供手动参考，不代表已兼容所选机型。';
+};
 $('ai-setup').onclick = () => { showSettings(); $('engine-mode').value = 'ai'; toggleSettings(); };
 $('engine-mode').onchange = toggleSettings;
 $('endpoint').oninput = () => { $('endpoint').setCustomValidity(''); toggleSettings(); };
@@ -366,8 +377,13 @@ $('settings-form').onsubmit = event => {
     config.key = '';
   }
   config.mode = $('engine-mode').value;
+  const nextProfile = resolveCameraProfile($('camera-profile').value);
+  if (nextProfile.id !== targetProfile.id) {
+    targetProfile = nextProfile;
+    fresh = false;
+  }
   const { mode, endpoint, model } = config;
-  localStorage.setItem('fuji.config', JSON.stringify({ mode, endpoint, model }));
+  localStorage.setItem('fuji.config', JSON.stringify({ mode, endpoint, model, profileId: targetProfile.id }));
   generation += 1;
   $('generate').disabled = false;
   $('generate').lastElementChild.textContent = '生成场景配方';
@@ -380,19 +396,24 @@ $('settings-form').onsubmit = event => {
 };
 
 function updateCamera() {
+  const model = camera?.model || '富士相机';
+  const readOnly = Boolean(camera && !camera.canWrite);
+  const matching = !camera || recipe?.profileId === camera.profileId;
   $('camera-status').classList.toggle('connected', Boolean(camera));
-  $('camera-status').lastElementChild.textContent = camera ? 'X-T50 已连接' : '相机未连接';
-  $('transfer-status').classList.toggle('connected', Boolean(camera));
-  $('transfer-status').textContent = camera ? '已连接' : '未连接';
-  $('camera-action').children[1].textContent = camera ? '读取并预览写入' : '连接 X-T50';
-  $('camera-action').disabled = cameraBusy || Boolean(camera && !fresh);
-  $('slot').disabled = cameraBusy;
-  $('apply-live').disabled = cameraBusy;
-  const hint = fresh ? '将先读取 ' + $('slot').value + ' 的原设置。' : '请在取景页生成配方，或在配方库载入收藏。';
-  $('camera-hint').textContent = lastCameraMessage || (camera ? hint : '连接 X-T50 后读取槽位，确认后写入。');
-  $('restore').hidden = !camera?.backups?.includes(Number($('slot').value.slice(1)));
+  $('camera-status').lastElementChild.textContent = camera ? model + (readOnly ? ' · 仅识别' : ' 已连接') : '相机未连接';
+  $('transfer-status').classList.toggle('connected', Boolean(camera?.canWrite));
+  $('transfer-status').textContent = camera ? (readOnly ? '草稿模式' : '已连接') : '未连接';
+  $('camera-action').children[1].textContent = !camera ? '连接富士相机'
+    : readOnly ? '当前机型仅识别' : !matching ? '请生成匹配机型配方' : '读取并预览写入';
+  $('camera-action').disabled = cameraBusy || Boolean(camera?.canWrite && !fresh);
+  $('slot').disabled = cameraBusy || readOnly;
+  $('apply-live').disabled = cameraBusy || readOnly;
+  const hint = !matching ? '当前配方与相机档案不一致，请按 ' + model + ' 重新生成草稿。'
+    : fresh ? '将先读取 ' + $('slot').value + ' 的原设置。' : '请在取景页生成配方，或在配方库载入收藏。';
+  $('camera-hint').textContent = lastCameraMessage || (readOnly ? camera.message : camera ? hint : '连接富士相机后识别机型；仅已验证档案开放写入。');
+  $('restore').hidden = readOnly || !camera?.backups?.includes(Number($('slot').value.slice(1)));
   $('restore').disabled = cameraBusy;
-  $('restore-live').hidden = !camera?.liveBackup;
+  $('restore-live').hidden = readOnly || !camera?.liveBackup;
   $('restore-live').disabled = cameraBusy;
 }
 
@@ -425,20 +446,30 @@ async function cameraWork(task, context) {
 }
 
 function connectionDialog() {
-  dialog('连接 X-T50', [
-    '在 X-T50 的「网络／USB 设置 → 连接模式」选择「USB RAW 转换／备份恢复」。',
+  dialog('连接富士相机', [
+    'X-T50：在「网络／USB 设置 → 连接模式」选择「USB RAW 转换／备份恢复」。其他机型：选择其支持 PTP 的 USB 连接模式。',
+    '未验证机型仅建立识别与草稿档案，不会开放槽位或当前拍摄写入。',
     desktop ? '打开相机并用 USB 数据线直连这台电脑。' : '用支持数据传输的 USB-C OTG 线直连 Android 手机和相机，打开相机并允许 USB 访问。',
     ...(!bridge ? ['当前是网页预览。请安装 Android APK 以访问 USB。'] : []),
   ], bridge ? (desktop ? '连接电脑上的相机' : '授权并连接') : '关闭', bridge ? () => cameraWork(async () => {
     camera = await nativeCall('connect');
+    targetProfile = resolveCameraProfile(camera.profileId === 'x-t50' ? 'x-t50' : camera.model);
     lastCameraMessage = '';
     $('camera-dialog').close();
-    toast('X-T50 已连接');
+    toast(camera.canWrite ? camera.model + ' 已连接' : camera.model + ' 已识别 · 草稿模式');
   }, '连接未完成') : () => $('camera-dialog').close());
 }
 
 $('camera-action').onclick = () => {
   if (!camera) { connectionDialog(); return; }
+  if (!camera.canWrite) {
+    dialog(camera.model + ' · 草稿模式', [camera.message, '为避免把 X-T50 属性地址写入未验证机型，当前已禁用 USB 写入。'], '关闭', () => $('camera-dialog').close());
+    return;
+  }
+  if (recipe?.profileId !== camera.profileId) {
+    dialog('配方档案不匹配', ['当前相机档案为 ' + camera.model + '，请重新生成对应配方的通用草稿。'], '关闭', () => $('camera-dialog').close());
+    return;
+  }
   if (!fresh) return;
   const slot = Number($('slot').value.slice(1));
   const incoming = recipe;
@@ -472,7 +503,11 @@ $('camera-action').onclick = () => {
 };
 $('camera-status').onclick = () => {
   if (!camera) { connectionDialog(); return; }
-  dialog('X-T50 已连接', ['USB RAW 转换／备份恢复模式', '固件信息：' + (camera.version || '相机未报告')], '断开连接', () => cameraWork(async () => {
+  dialog(camera.model + (camera.canWrite ? ' 已连接' : ' · 仅识别'), [
+    camera.message,
+    camera.canWrite ? 'USB RAW 转换／备份恢复模式' : '未验证机型不会执行 USB 写入。',
+    '固件信息：' + (camera.version || '相机未报告'),
+  ], '断开连接', () => cameraWork(async () => {
     await nativeCall('disconnect');
     camera = null;
     lastCameraMessage = '';

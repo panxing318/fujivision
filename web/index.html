@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#14161b">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <title>光律 FujiVision · X-T50 场景调色台</title>
+  <title>光律 FujiVision · 富士相机配方实验室</title>
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./app.js"></script>
 </head>
@@ -33,7 +33,7 @@
       <div id="studio">
       <section class="intro">
         <div>
-          <div class="model"><span></span> FUJIFILM X-T50</div>
+          <div class="model"><span></span> FUJIFILM RECIPE LAB</div>
           <h1>场景调色台</h1>
           <p>用一张参考图，生成相机直出配方。</p>
         </div>
@@ -97,7 +97,7 @@
       </div>
       <aside id="transfer" class="transfer">
           <section class="intro transfer-intro">
-            <div><div class="model"><span></span> FUJIFILM X-T50</div><h1>相机</h1><p>通过 USB 写入机身的自定义槽位。</p></div>
+            <div><div class="model"><span></span> FUJIFILM RECIPE LAB</div><h1>相机</h1><p>识别富士相机；已验证档案支持 USB 写入与恢复。</p></div>
           </section>
           <section class="panel camera-panel" aria-labelledby="camera-heading">
             <header class="panel-head">
@@ -112,8 +112,8 @@
               </div>
               <div class="slot-row"><label for="slot">目标自定义槽位</label><select id="slot"><option>C1</option><option>C2</option><option>C3</option><option>C4</option><option>C5</option><option>C6</option><option selected>C7</option></select></div>
               <label class="apply-current"><input id="apply-live" type="checkbox" checked><span>同时应用到当前拍摄</span></label>
-              <p id="camera-hint" role="status">连接 X-T50 后读取槽位，确认后写入。</p>
-              <button id="camera-action" class="button primary connect"><span data-icon="usb"></span><span>连接 X-T50</span><span data-icon="arrow"></span></button>
+              <p id="camera-hint" role="status">连接相机后识别机型档案；仅已验证机型开放槽位读取与写入。</p>
+              <button id="camera-action" class="button primary connect"><span data-icon="usb"></span><span>连接相机</span><span data-icon="arrow"></span></button>
               <div class="camera-recovery">
                 <button id="restore" class="text-button" hidden>恢复此槽位的最近备份</button>
                 <button id="restore-live" class="text-button" hidden>恢复当前拍摄设置</button>
@@ -121,19 +121,25 @@
             </div>
           </section>
           <details class="panel manual" open>
-            <summary class="panel-head"><span><span data-icon="dial"></span> 拨盘与机身操作</span><span class="disclosure" data-icon="chevron"></span></summary>
+            <summary class="panel-head"><span><span data-icon="dial"></span> 机身操作与兼容性</span><span class="disclosure" data-icon="chevron"></span></summary>
             <ol id="manual-list"></ol>
           </details>
       </aside>
     </div>
     <section id="library" hidden>
-      <div class="intro"><div><div class="model"><span></span> FUJIFILM X-T50</div><h1>配方库</h1><p>收藏的直出配方保存在这台设备上。</p></div></div>
+      <div class="intro"><div><div class="model"><span></span> FUJIFILM RECIPE LAB</div><h1>配方库</h1><p>收藏的直出配方保存在这台设备上。</p></div></div>
       <div id="library-list" class="library-list"></div>
     </section>
   </main>
   <dialog id="settings">
     <form id="settings-form">
       <header><h2>配方生成设置</h2><button type="button" class="icon-button" data-close aria-label="关闭" data-icon="x"></button></header>
+      <label for="camera-profile">目标机型档案</label>
+      <select id="camera-profile">
+        <option value="x-t50">X-T50 · 已验证写入</option>
+        <option value="fuji-draft">其他富士机型 · 通用草稿</option>
+      </select>
+      <p id="profile-note">通用草稿使用 X-T50 参数集，仅供手动参考，不代表已兼容所选机型。</p>
       <label for="engine-mode">分析方式</label>
       <select id="engine-mode"><option value="local">本地光色分析</option><option value="ai">视觉 AI · 自定义服务</option></select>
       <p id="local-description">在设备上估算亮度、反差和色调，无需上传参考图。</p>
@@ -151,7 +157,7 @@
   </dialog>
   <dialog id="camera-dialog">
     <div class="dialog-content">
-      <header><h2 id="camera-title">连接 X-T50</h2><button class="icon-button" data-close aria-label="关闭" data-icon="x"></button></header>
+      <header><h2 id="camera-title">连接相机</h2><button class="icon-button" data-close aria-label="关闭" data-icon="x"></button></header>
       <div id="camera-details"></div>
       <button class="button primary" id="camera-confirm">开始连接</button>
     </div>

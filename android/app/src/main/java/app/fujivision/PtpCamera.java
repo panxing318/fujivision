@@ -30,6 +30,7 @@ final class PtpCamera implements AutoCloseable {
     private boolean healthy = true, session, closed;
     final UsbDevice device;
     String version, serial;
+    CameraProfile profile;
 
     private PtpCamera(UsbDevice device, UsbDeviceConnection connection, UsbInterface intf, UsbEndpoint in, UsbEndpoint out) {
         this.device = device;
@@ -148,14 +149,14 @@ final class PtpCamera implements AutoCloseable {
             }
             readString(info);
             String model = readString(info);
-            if (!"X-T50".equalsIgnoreCase(model.trim())) throw new IOException("只支持 X-T50。当前相机：" + model);
+            profile = CameraProfile.detect(model);
             version = readString(info);
             serial = readString(info).trim();
             if (serial.isEmpty()) {
                 String usbSerial = device.getSerialNumber();
                 if (usbSerial != null) serial = usbSerial.trim();
             }
-            if (getValue(0xD16E) != 6) throw new IOException("请在机身选择「USB RAW 转换／备份恢复」模式。");
+            if (profile.canWrite && getValue(0xD16E) != 6) throw new IOException("请在机身选择「USB RAW 转换／备份恢复」模式。");
         } catch (Status e) {
             throw new IOException("相机 USB 模式不可用。请选择「USB RAW 转换／备份恢复」后重插数据线。", e);
         } catch (RuntimeException e) {
@@ -193,7 +194,7 @@ final class PtpCamera implements AutoCloseable {
     boolean usable() { return healthy && session && !closed; }
 
     private byte[] transact(int op, byte[] outgoing, int... params) throws IOException {
-        if (!healthy || closed) throw new IOException("USB 会话已失效，请重连 X-T50。");
+        if (!healthy || closed) throw new IOException("USB 会话已失效，请重连相机。");
         int id = transaction++;
         ByteBuffer arguments = ByteBuffer.allocate(params.length * 4).order(ByteOrder.LITTLE_ENDIAN);
         for (int value : params) arguments.putInt(value);
