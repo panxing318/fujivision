@@ -1,0 +1,6 @@
+android/.gradle/
+android/**/build/
+android/local.properties
+node_modules/
+.playwright-cli/
+FujiVision.apk

@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14161b">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="no-referrer">
+  <title>光律 FujiVision · X-T50 场景调色台</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="top-inner">
+      <button class="brand" data-view="studio" aria-label="光律 FujiVision 首页">
+        <span class="logo" data-icon="aperture"></span>
+        <span><strong>光律</strong><small>FUJIVISION</small></span>
+      </button>
+      <nav aria-label="主导航">
+        <button class="nav-link active" data-view="studio" aria-current="page"><span data-icon="scan"></span><span>取景</span></button>
+        <button class="nav-link" data-view="library"><span data-icon="bookmark"></span><span>配方库</span></button>
+        <button class="nav-link" data-view="camera"><span data-icon="camera"></span><span>相机</span></button>
+      </nav>
+      <div class="tools">
+        <button id="camera-status" class="status-pill"><i></i><span>相机未连接</span></button>
+        <button id="settings-open" class="icon-button" aria-label="设置" data-icon="settings"></button>
+      </div>
+    </div>
+  </header>
+  <main id="main" data-screen="studio">
+    <div id="workspace" class="workspace">
+      <div id="studio">
+      <section class="intro">
+        <div>
+          <div class="model"><span></span> FUJIFILM X-T50</div>
+          <h1>场景调色台</h1>
+          <p>用一张参考图，生成相机直出配方。</p>
+        </div>
+      </section>
+          <section class="panel scene" aria-label="场景参考">
+            <div class="picture">
+              <img id="preview" src="./assets/kyoto.jpg" alt="雨后京都巷道，暖光映照在湿润的石板路上">
+              <div class="preview-head"><span data-icon="scan"></span><span id="scene-source">内置示例</span></div>
+              <div class="finder" aria-hidden="true"><i></i><i></i><i></i><i></i><span>+</span></div>
+              <div class="picture-label"><span id="photo-label">雨后街巷</span></div>
+            </div>
+            <div class="capture-tools">
+              <button class="button capture" id="shoot"><span data-icon="camera"></span> 手机拍照</button>
+              <button class="button ghost" id="pick"><span data-icon="upload"></span> 从相册选择</button>
+              <button class="text-button" id="example" hidden>恢复示例</button>
+              <input type="file" id="camera-input" accept="image/*" capture="environment" hidden>
+              <input type="file" id="photo-input" accept="image/*" hidden>
+            </div>
+          </section>
+          <div class="recipe-workspace">
+          <section class="panel generator" aria-labelledby="generate-heading">
+            <div class="generator-head">
+              <h2 id="generate-heading"><span data-icon="sparkles"></span> 生成配方</h2>
+              <button class="text-button ai-setup" id="ai-setup">配置视觉 AI</button>
+            </div>
+            <div class="generator-actions">
+              <label class="style-picker" for="style"><span>色彩倾向</span>
+                <select id="style">
+                  <option value="auto">交给场景决定</option>
+                  <option value="warm">暖调复古</option>
+                  <option value="neutral">自然还原</option>
+                  <option value="mono">银盐黑白</option>
+                </select>
+              </label>
+              <button id="generate" class="button primary"><span data-icon="sparkles"></span><span>生成场景配方</span></button>
+            </div>
+            <p id="result-status" class="inline-status" role="status" hidden></p>
+          </section>
+          <section class="panel analysis" aria-labelledby="recipe-name">
+            <div class="analysis-top">
+              <span class="engine" id="engine"><i></i> 示例配方</span>
+              <button id="save" class="icon-button bookmark" data-icon="bookmark" aria-label="收藏配方" title="收藏配方"></button>
+            </div>
+            <div class="analysis-body" aria-live="polite">
+              <h2 id="recipe-name" tabindex="-1">雨巷余晖</h2>
+              <div id="scene-tags" class="tags"></div>
+              <p id="recipe-reason"></p>
+              <div class="film-strip">
+                <div><small>胶片模拟</small><strong id="film-name">Classic Chrome</strong></div>
+                <div id="palette" class="palette" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+              </div>
+              <button class="button ghost recipe-transfer" id="open-transfer" data-view="camera"><span data-icon="usb"></span> 写入相机 <span data-icon="arrow"></span></button>
+            </div>
+          </section>
+          </div>
+          <details class="panel recipe" id="recipe-panel">
+            <summary class="panel-head"><span><span data-icon="sliders"></span> 直出参数</span><span class="disclosure" data-icon="chevron"></span></summary>
+            <div class="parameters" id="parameters"></div>
+            <div class="details-actions"><button class="text-button" id="copy"><span data-icon="copy"></span> 复制配方</button></div>
+          </details>
+      </div>
+      <aside id="transfer" class="transfer">
+          <section class="intro transfer-intro">
+            <div><div class="model"><span></span> FUJIFILM X-T50</div><h1>相机</h1><p>通过 USB 写入机身的自定义槽位。</p></div>
+          </section>
+          <section class="panel camera-panel" aria-labelledby="camera-heading">
+            <header class="panel-head">
+              <h2 id="camera-heading"><span data-icon="usb"></span> USB 写入</h2>
+              <span class="quiet-chip" id="transfer-status">未连接</span>
+            </header>
+            <div class="camera-body">
+              <div class="transfer-recipe">
+                <span data-icon="film"></span>
+                <div><span>待写入配方</span><strong id="transfer-recipe-name">雨巷余晖</strong></div>
+                <button class="text-button" data-view="studio" data-focus="recipe-name">查看</button>
+              </div>
+              <div class="slot-row"><label for="slot">目标自定义槽位</label><select id="slot"><option>C1</option><option>C2</option><option>C3</option><option>C4</option><option>C5</option><option>C6</option><option selected>C7</option></select></div>
+              <label class="apply-current"><input id="apply-live" type="checkbox" checked><span>同时应用到当前拍摄</span></label>
+              <p id="camera-hint" role="status">连接 X-T50 后读取槽位，确认后写入。</p>
+              <button id="camera-action" class="button primary connect"><span data-icon="usb"></span><span>连接 X-T50</span><span data-icon="arrow"></span></button>
+              <div class="camera-recovery">
+                <button id="restore" class="text-button" hidden>恢复此槽位的最近备份</button>
+                <button id="restore-live" class="text-button" hidden>恢复当前拍摄设置</button>
+              </div>
+            </div>
+          </section>
+          <details class="panel manual" open>
+            <summary class="panel-head"><span><span data-icon="dial"></span> 拨盘与机身操作</span><span class="disclosure" data-icon="chevron"></span></summary>
+            <ol id="manual-list"></ol>
+          </details>
+      </aside>
+    </div>
+    <section id="library" hidden>
+      <div class="intro"><div><div class="model"><span></span> FUJIFILM X-T50</div><h1>配方库</h1><p>收藏的直出配方保存在这台设备上。</p></div></div>
+      <div id="library-list" class="library-list"></div>
+    </section>
+  </main>
+  <dialog id="settings">
+    <form id="settings-form">
+      <header><h2>配方生成设置</h2><button type="button" class="icon-button" data-close aria-label="关闭" data-icon="x"></button></header>
+      <label for="engine-mode">分析方式</label>
+      <select id="engine-mode"><option value="local">本地光色分析</option><option value="ai">视觉 AI · 自定义服务</option></select>
+      <p id="local-description">在设备上估算亮度、反差和色调，无需上传参考图。</p>
+      <div id="ai-settings" hidden>
+        <p>默认使用 DeepSeek Flash。生成时会把压缩参考图发送到所选服务，密钥仅保留到本次应用会话结束。</p>
+        <label for="endpoint">兼容 Chat Completions 的 HTTPS 地址</label>
+        <input id="endpoint" type="url" placeholder="https://…/v1/chat/completions" autocomplete="off">
+        <label for="model-name">视觉模型名称</label>
+        <input id="model-name" type="text" placeholder="服务提供商的视觉模型 ID" autocomplete="off">
+        <label for="api-key">API 密钥</label>
+        <input id="api-key" type="password" autocomplete="off" placeholder="仅当前会话">
+      </div>
+      <button class="button primary" type="submit">保存设置</button>
+    </form>
+  </dialog>
+  <dialog id="camera-dialog">
+    <div class="dialog-content">
+      <header><h2 id="camera-title">连接 X-T50</h2><button class="icon-button" data-close aria-label="关闭" data-icon="x"></button></header>
+      <div id="camera-details"></div>
+      <button class="button primary" id="camera-confirm">开始连接</button>
+    </div>
+  </dialog>
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
